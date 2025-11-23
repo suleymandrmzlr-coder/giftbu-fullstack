@@ -1,0 +1,171 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  password  String
+  name      String?
+  role      Role     @default(BUYER)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  buyerProfile       BuyerProfile?
+  influencerProfile  InfluencerProfile?
+  sellerProfile      SellerProfile?
+  campaigns          Campaign[]        @relation("SellerCampaigns")
+  applications       CampaignApplication[]
+  reviews            Review[]
+}
+
+model BuyerProfile {
+  id          String   @id @default(cuid())
+  user        User     @relation(fields: [userId], references: [id])
+  userId      String   @unique
+  interests   String?  // JSON encoded list of interest tags
+}
+
+model InfluencerProfile {
+  id           String   @id @default(cuid())
+  user         User     @relation(fields: [userId], references: [id])
+  userId       String   @unique
+  mainPlatform String?
+  instagram    String?
+  tiktok       String?
+  youtube      String?
+  avgViews     Int?
+  niche        String?
+  verified     Boolean  @default(false)
+}
+
+model SellerProfile {
+  id            String   @id @default(cuid())
+  user          User     @relation(fields: [userId], references: [id])
+  userId        String   @unique
+  companyName   String
+  brandName     String
+  taxNumber     String?
+  address       String?
+  contactPerson String?
+  phone         String?
+  marketplaces  String? // JSON encoded list of marketplaces
+  categories    String? // JSON encoded list of categories
+
+  products      Product[]
+}
+
+model Product {
+  id          String     @id @default(cuid())
+  seller      SellerProfile @relation(fields: [sellerId], references: [id])
+  sellerId    String
+  name        String
+  sku         String?
+  category    String?
+  description String?
+  createdAt   DateTime   @default(now())
+
+  campaigns   CampaignProduct[]
+}
+
+model Campaign {
+  id            String              @id @default(cuid())
+  seller        User                @relation("SellerCampaigns", fields: [sellerId], references: [id])
+  sellerId      String
+  name          String
+  budget        Int?
+  target        String?
+  status        CampaignStatus      @default(DRAFT)
+  createdAt     DateTime            @default(now())
+  applications  CampaignApplication[]
+  products      CampaignProduct[]
+}
+
+model CampaignProduct {
+  id          String    @id @default(cuid())
+  campaign    Campaign  @relation(fields: [campaignId], references: [id])
+  campaignId  String
+  product     Product   @relation(fields: [productId], references: [id])
+  productId   String
+  quantity    Int       @default(0)
+}
+
+model CampaignApplication {
+  id          String        @id @default(cuid())
+  campaign    Campaign      @relation(fields: [campaignId], references: [id])
+  campaignId  String
+  user        User          @relation(fields: [userId], references: [id])
+  userId      String
+  role        Role
+  status      ApplicationStatus @default(PENDING)
+  createdAt   DateTime      @default(now())
+}
+
+model Review {
+  id          String   @id @default(cuid())
+  user        User     @relation(fields: [userId], references: [id])
+  userId      String
+  campaign    Campaign @relation(fields: [campaignId], references: [id])
+  campaignId  String
+  rating      Int
+  comment     String?
+  createdAt   DateTime @default(now())
+}
+
+model Payment {
+  id            String   @id @default(cuid())
+  campaign      Campaign @relation(fields: [campaignId], references: [id])
+  campaignId    String
+  provider      String
+  providerRef   String?
+  grossAmount   Int
+  netAmount     Int
+  status        PaymentStatus @default(PENDING)
+  createdAt     DateTime @default(now())
+}
+
+model Payout {
+  id         String   @id @default(cuid())
+  user       User     @relation(fields: [userId], references: [id])
+  userId     String
+  amount     Int
+  status     PayoutStatus @default(PENDING)
+  createdAt  DateTime @default(now())
+}
+
+enum Role {
+  BUYER
+  INFLUENCER
+  SELLER
+  ADMIN
+}
+
+enum CampaignStatus {
+  DRAFT
+  ACTIVE
+  PAUSED
+  COMPLETED
+}
+
+enum ApplicationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum PaymentStatus {
+  PENDING
+  COMPLETED
+  FAILED
+}
+
+enum PayoutStatus {
+  PENDING
+  PAID
+  FAILED
+}
